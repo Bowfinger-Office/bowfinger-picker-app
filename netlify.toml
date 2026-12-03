@@ -1,0 +1,6 @@
+# Static site: no build command, so app/barcode/location pushes publish
+# quickly without a compile step. Do not add orders.json to this repo —
+# the app loads orders from Bowfinger-Office/bowfinger-picker-orders.
+[build]
+  publish = "."
+  command = ""

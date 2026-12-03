@@ -1,0 +1,9 @@
+# Orders live in Bowfinger-Office/bowfinger-picker-orders, not this repo.
+# Including them here would stale-conflict with that source of truth and
+# cause a Netlify deploy on every order update if they were later added.
+orders.json
+*.bak
+.DS_Store
+.env
+.env.*
+.secrets

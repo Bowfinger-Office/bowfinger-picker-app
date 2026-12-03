@@ -1,0 +1,268 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>Parts Picker</title>
+<style>
+*{box-sizing:border-box}body{font-family:-apple-system,sans-serif;margin:0;background:#f2f2f2;font-size:20px}
+nav{display:flex;position:sticky;top:0;z-index:5}nav button{flex:1;font-size:20px;padding:14px 6px;border:0;background:#555;color:#fff}nav button.on{background:#0a5}
+section{padding:14px;display:none}section.on{display:block}
+.row{display:flex;gap:10px}input[type=text],input[type=number]{font-size:28px;padding:14px;border:2px solid #888;border-radius:10px;flex:1;min-width:0}
+.big{font-size:24px;padding:14px 20px;border:0;border-radius:10px;background:#0a5;color:#fff}.gray{background:#777}.red{background:#c33}
+#mic{font-size:34px;width:90px}#mic.live{background:#c33}
+.card{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px #0003}
+.pn{font-size:30px;font-weight:700}.desc{font-size:22px;color:#333;margin:4px 0 8px}
+.loc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.loc div{background:#eef;border-radius:8px;padding:6px;text-align:center}
+.loc b{display:block;font-size:28px}.loc small{font-size:15px;color:#555}
+#thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}#thumbs div{position:relative}#thumbs img{height:120px;border-radius:8px;border:1px solid #999}
+#thumbs button{position:absolute;top:2px;right:2px;font-size:18px;background:#c33;color:#fff;border:0;border-radius:50%;width:32px;height:32px}
+.pick{display:flex;align-items:center;gap:12px}.pick .qty{font-size:34px;font-weight:700;min-width:70px;text-align:center;background:#ffd;border-radius:8px}
+.pick.done{opacity:.4;text-decoration:line-through}.pick .grow{flex:1}.pick .chk{font-size:40px}
+.lh{background:#036;color:#fff;font-size:24px;padding:10px 14px;border-radius:10px;margin:22px 0 4px}.pick .qty{font-size:46px;min-width:120px;padding:6px}
+.sm{font-size:16px;color:#666}.edit{font-size:16px;padding:6px 10px}
+#fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;width:88px;height:88px;border-radius:50%;border:0;background:#036;color:#fff;font-size:40px;box-shadow:0 4px 12px #0006}
+#toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;max-width:90vw;padding:14px 20px;border-radius:12px;color:#fff;font-size:22px;font-weight:600;text-align:center;box-shadow:0 4px 12px #0006;display:none;cursor:pointer}
+.pick.hit{animation:hit .12s linear}@keyframes hit{0%{background:#5d5;opacity:1}100%{background:#fff}}
+/* compact pick rows + order cards (iPad) */
+.card.pick{padding:8px 10px;margin:6px 0;gap:8px;min-height:64px}
+.pick .chk{font-size:30px;min-width:44px;text-align:center}
+.pick .qty{font-size:32px;min-width:84px;padding:3px}
+.pick .pn{font-size:22px}.pick .desc{font-size:16px;margin:1px 0 4px}
+.pick .loc{gap:4px}.pick .loc div{padding:2px 4px;border-radius:6px}.pick .loc b{font-size:19px;display:inline;margin-left:4px}.pick .loc small{font-size:12px}
+.pick .edit{font-size:14px;padding:4px 10px;min-width:40px;margin:1px 0}
+.lh{font-size:18px;padding:6px 12px;margin:12px 0 2px;border-radius:8px}
+#pick h2{font-size:22px;margin:10px 0 4px}
+.card.order{padding:10px 12px;margin:8px 0}.order .pn{font-size:22px}.order .desc{font-size:17px;margin:2px 0}.order .sm{font-size:16px!important}.order .big{font-size:18px;padding:8px 14px;margin-top:6px!important}
+.bay{display:inline-block;background:#036;color:#fff;border-radius:6px;padding:1px 8px;font-size:.75em;font-weight:700;vertical-align:middle;margin-left:8px;white-space:nowrap}.bay.bench{background:#a50}.bay.tbd{background:#666}
+.card.pick{position:relative}.card.pick .edit.trash{position:absolute!important;left:60%!important;top:4px!important;bottom:auto!important;transform:translateX(-50%);background:#fee;font-size:18px;padding:4px 14px}
+</style></head><body>
+<button id="fab" aria-label="Scan barcode" onclick="openScan()">▥</button><div id="toast" onclick="dismissToast()"></div><div id="fin" style="display:none;position:fixed;inset:0;z-index:55;background:rgba(0,120,50,.96);color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px"><div onclick="finDone()" style="cursor:pointer"><div style="font-size:64px">✅</div><div style="font-size:44px;font-weight:800">Order complete!</div><div id="finsub" style="font-size:24px;margin:10px 0 24px"></div><div style="font-size:28px;font-weight:700;background:#fff;color:#075;border-radius:14px;padding:18px 28px">Tap here to mark done &amp; pick next order</div></div><button class="big gray" style="margin-top:28px" onclick="finLater()">Not yet, keep checking</button></div>
+<div id="flash" style="display:none;position:fixed;inset:0;z-index:50;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-size:40px;font-weight:700;text-align:center;padding:20px" onclick="this.style.display='none'"></div>
+<div id="scanbox" style="display:none;position:fixed;inset:0;z-index:40;background:#000;flex-direction:column;overflow:auto">
+ <div id="reader" style="width:100%;min-height:50vh;background:#000"></div>
+ <div id="scanmsg" style="color:#fff;text-align:center;padding:10px;font-size:20px">Point the camera at the barcode — fill the box, hold steady 4–8 in away</div>
+ <div class="row" style="padding:8px;flex-wrap:wrap">
+  <label class="big" style="flex:1;text-align:center;background:#036">📸 Take photo of barcode<input type="file" id="bcphoto" accept="image/*" capture="environment" hidden></label>
+  <button class="big gray" id="torch" style="display:none" onclick="toggleTorch()">🔦 Light</button>
+  <button class="big red" onclick="closeScan()">Close</button></div>
+ <div id="stillreader" style="display:none"></div></div>
+<nav><button id="t0" class="on" onclick="tab(0)" style="display:none"></button><button id="t1" onclick="tab(1)">🔍 Find Part</button><button id="t2" onclick="tab(2)">🧾 Pick List</button></nav>
+<section id="s0" class="on">
+ <div class="row"><button class="big" id="bOpen" style="flex:1" onclick="showDone=false;drawOrders()">📋 Open orders</button><button class="big gray" id="bDone" style="flex:1" onclick="showDone=true;drawOrders()">✔ Done orders</button><button class="big gray" onclick="loadOrders()">⟳</button></div>
+ <div id="ostatus" class="sm" style="margin-top:6px"></div><div id="rec"></div><div id="orders"></div>
+</section>
+<section id="s1">
+ <button class="big gray" style="margin-bottom:8px" onclick="tab(0)">← Orders</button>
+ <div class="row"><input type="text" id="q" placeholder="Part # or description" autocomplete="off" autocapitalize="characters"><button class="big" id="mic">🎤</button><button class="big" style="font-size:30px" onclick="openScan()">▥</button></div>
+ <div id="micmsg" class="sm"></div><div id="res"></div>
+</section>
+<section id="s2">
+ <div id="curord"></div>
+ <div class="row"><label class="big" style="text-align:center;flex:1">📷 Add page<input type="file" id="cam" accept="image/*" capture="environment" multiple hidden></label>
+ <label class="big gray" style="text-align:center">📄 Load PDF<input type="file" id="pdf" accept="application/pdf,.pdf" multiple hidden></label>
+ <label class="big gray" style="text-align:center">🖼 From photos<input type="file" id="lib" accept="image/*" multiple hidden></label></div>
+ <div id="thumbs"></div>
+ <div class="row"><button class="big" style="flex:1" id="build">Build pick list</button><button class="big red" onclick="clearAll()">Clear</button></div>
+ <div id="status" class="sm"></div>
+ <button class="big" style="width:100%;margin-top:10px;background:#036" onclick="openScan()">▥ Scan barcode to check off</button>
+ <div id="pick"></div>
+ <div class="card"><b>Add item by hand</b><div class="row" style="margin-top:8px"><input type="text" id="addq" placeholder="Part #"><input type="number" id="addn" value="1" style="max-width:110px"><button class="big" onclick="addManual()">Add</button></div><div id="addmsg" class="sm"></div></div>
+ <div id="unm"></div>
+</section>
+<script src="data.js"></script><script src="match.js"></script><script src="layout.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>
+const P=window.PARTS,IDX=Picker.build(P);const $=id=>document.getElementById(id);
+function tab(n){if(n==0)drawOrders();[0,1,2].forEach(i=>{$('t'+i).classList.toggle('on',i==n);$('s'+i).classList.toggle('on',i==n)})}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function shelfLabel(s){return /drawer|bin/i.test(s)?'':'Shelf '}
+function noLoc(p){return !Picker.isBench(p)&&!String(p.bay||'').trim()&&!String(p.unit||'').trim()&&!String(p.shelf||'').trim()}
+function bayBadge(p){return Picker.isBench(p)?'<span class="bay bench">Shipping bench</span>':noLoc(p)?'<span class="bay tbd">Location TBD</span>':`<span class="bay">Bay ${esc(p.bay)}</span>`}
+function loc(p){if(Picker.isBench(p))return '';if(/wall/i.test(p.unit))return `<div class="loc"><div><small>Location</small><b>${esc(p.unit)}</b></div></div>`;const cells=[];if(p.unit)cells.push(`<div><small>${/cab/i.test(p.unit)?'Cabinet':'Unit'}</small><b>${esc(p.unit.replace(/cabinets? /i,''))}</b></div>`);if(p.shelf)cells.push(`<div><small>${/drawer/i.test(p.shelf)?'Drawer':/bin/i.test(p.shelf)?'Top bin':'Shelf'}</small><b>${esc(p.shelf.replace(/drawer |top bin /i,''))}</b></div>`);if(p.spot||p.unit||p.shelf)cells.push(`<div><small>Spot from left</small><b>${esc(p.spot||'—')}</b></div>`);return cells.length?`<div class="loc">${cells.join('')}</div>`:''}
+function card(p){return `<div class="card"><div class="pn">${esc(p.part)}${bayBadge(p)}${p.upc?` <span class="sm">UPC ${esc(p.upc)}</span>`:''}</div><div class="desc">${esc(p.desc)}</div>${loc(p)}</div>`}
+$('q').oninput=()=>{let r=Picker.search(P,$('q').value).slice(0,15);const u=/^\s*\d{11,14}\s*$/.test($('q').value)&&Picker.byUpc(P,$('q').value.trim());if(u)r=[u];const cq=caseOf($('q').value.trim());if(cq)r=[cq.p];$('res').innerHTML=$('q').value.trim()?(r.length?r.map(card).join(''):'<p>No match. Try just the numbers.</p>'):''};
+// mic
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+$('mic').onclick=()=>{if(!SR){$('micmsg').textContent='Voice not supported here — tap the box and use the 🎤 on the keyboard instead.';$('q').focus();return}
+ if(rec){rec.stop();return}rec=new SR();rec.lang='en-US';rec.interimResults=true;rec.onresult=e=>{$('q').value=[...e.results].map(r=>r[0].transcript).join(' ');$('q').oninput()};
+ rec.onerror=e=>{$('micmsg').textContent='Mic error: '+e.error+(e.error=='not-allowed'?' (allow microphone in Settings › Safari, or use keyboard 🎤)':'')};
+ rec.onend=()=>{rec=null;$('mic').classList.remove('live')};rec.start();$('mic').classList.add('live');$('micmsg').textContent='Listening…'};
+// invoice
+let pages=[],list=JSON.parse(localStorage.pickList||'[]'),unmatched=JSON.parse(localStorage.unm||'[]');
+function save(){localStorage.pickList=JSON.stringify(list);localStorage.unm=JSON.stringify(unmatched);if(curOrder){prog[curOrder]=list;localStorage.orderProg=JSON.stringify(prog);const U=JSON.parse(localStorage.unmProg||'{}');U[curOrder]=unmatched;localStorage.unmProg=JSON.stringify(U)}}
+// ---------- open orders (orders.json, added by ingest_invoice.py) ----------
+let orders=[],showDone=false,curOrder=localStorage.curOrder||'',prog=JSON.parse(localStorage.orderProg||'{}'),doneOrd=JSON.parse(localStorage.doneOrders||'[]'),doneAt=JSON.parse(localStorage.doneAt||'{}'),snap=JSON.parse(localStorage.doneSnap||'{}'),reopenedOrd=JSON.parse(localStorage.reopenedOrders||'[]');
+{const now=Date.now(),D30=30*864e5;doneOrd.forEach(i=>{if(!doneAt[i])doneAt[i]=now});doneOrd=doneOrd.filter(i=>{if(now-doneAt[i]>D30){delete prog[i];delete snap[i];delete doneAt[i];doneAt['x'+i]=1;return false}return true});localStorage.doneOrders=JSON.stringify(doneOrd);localStorage.doneAt=JSON.stringify(doneAt);localStorage.orderProg=JSON.stringify(prog)}
+const isDone=o=>{const inv=o&&typeof o==='object'?o.invoice:o;if(!inv||reopenedOrd.includes(inv))return doneOrd.includes(inv);if(doneOrd.includes(inv))return true;const ord=o&&typeof o==='object'?o:orders.find(x=>x.invoice==inv);return !!(ord&&(ord.done||ord.preArchived))};
+const expired=i=>!isDone(i)&&!!doneAt['x'+i];
+function mergeProg(o,S){const F=o.items.map(i=>({part:i.part,desc:i.desc,qty:i.qty,done:false,chk:!!i.check}));if(!S||!S.length)return F;const out=F.map(n=>{const e=S.find(x=>x.part==n.part&&!x.manual);if(!e)return n;if(e.qty==n.qty)return e;const g=e.got||0;return {...e,qty:n.qty,chk:n.chk,done:g>0?g>=(n.qty||1):false}});S.forEach(e=>{if(e.manual&&!out.find(x=>x.part==e.part))out.push(e)});return out}
+function setCur(inv){curOrder=inv||'';localStorage.curOrder=curOrder;drawCur()}
+const GH_API='https://api.github.com/repos/Bowfinger-Office/bowfinger-picker-orders/contents/orders.json',GH_RAW='https://raw.githubusercontent.com/Bowfinger-Office/bowfinger-picker-orders/main/orders.json';let lastOJ='';
+async function getJ(u,h){const r=await fetch(u,{cache:'no-store',headers:h||{}});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!j||!Array.isArray(j.orders))throw new Error('bad data');return j}
+async function fetchOrders(){const t='?t='+Date.now(),S=[[GH_API,{Accept:'application/vnd.github.raw'},''],[GH_RAW+t,0,''],['orders.json',0,' (backup copy)']];let err;
+ for(const [u,h,tag] of S){try{return [await getJ(u,h),tag]}catch(e){err=e}}throw err}
+async function loadOrders(quiet){if(!quiet)$('ostatus').textContent='Loading orders…';let j,src='';
+ try{[j,src]=await fetchOrders()}catch(e2){if(!quiet||!orders.length)$('ostatus').textContent='Could not load orders ('+e2.message+')';return}
+ $('ostatus').textContent='v2.3.4 (Dec 2) · Updated '+new Date().toLocaleTimeString()+src;const s=JSON.stringify(j.orders);if(quiet&&s==lastOJ)return;lastOJ=s;orders=j.orders;
+ if(!quiet||!$('rec')||!$('rec').innerHTML)drawOrders();drawCur()}
+setInterval(()=>{if(!document.hidden)loadOrders(1)},180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadOrders(1)});
+function oProg(o){const l=prog[o.invoice];return l?`${l.filter(x=>x.done).length}/${l.length} picked`:'not started'}
+function drawOrders(){if($('rec'))$('rec').innerHTML='';const sh=orders.filter(o=>!expired(o.invoice)&&showDone==isDone(o)).sort((a,b)=>(b.added||'').localeCompare(a.added||''));$('bOpen').className='big'+(showDone?' gray':'');$('bDone').className='big'+(showDone?'':' gray');
+ $('orders').innerHTML=`<h2>${showDone?'Done':'Open'} orders (${sh.length})</h2>`+(sh.length?sh.map(o=>`<div class="card order" data-inv="${esc(o.invoice)}" onclick="openOrder(this.dataset.inv)" style="cursor:pointer${o.invoice==curOrder?';outline:4px solid #0a5':''}"><div class="pn">${esc(o.customer)}</div>
+  <div class="desc">Invoice #${esc(o.invoice)}${o.date?' · '+esc(o.date):''}</div><div class="sm" style="font-size:20px">${o.items.length} line${o.items.length==1?'':'s'}${o.unmatched&&o.unmatched.length?` + ${o.unmatched.length} unmatched`:''} · ${oProg(o)}</div>
+  <button class="big ${showDone?'gray':''}" style="margin-top:8px" data-inv="${esc(o.invoice)}" onclick="event.stopPropagation();markDone(this.dataset.inv,${!showDone})">${showDone?'↩ Undo done':'✔ Mark done'}</button>${showDone?` <button class="big gray" style="margin-top:8px" data-inv="${esc(o.invoice)}" onclick="event.stopPropagation();printOrder(this.dataset.inv)">🖨 Print</button>`:''}</div>`).join(''):`<p>${showDone?'No done orders.':'No open orders. Tap Refresh after a new invoice is added.'}</p>`)}
+function viewDone(inv){const o=orders.find(x=>x.invoice==inv);const L=recL(inv);const dd=doneAt[inv]?new Date(doneAt[inv]).toLocaleString():'';
+ $('rec').innerHTML=`<div class="card" style="background:#e6f4ea"><div class="pn">${esc(o.customer)}</div><div class="desc">Invoice #${esc(inv)}${o.date?' · '+esc(o.date):''}<br>${L.filter(l=>l.done).length} of ${L.length} lines picked${dd?' · done '+esc(dd):''}</div>
+ <div class="row"><button class="big gray" data-inv="${esc(inv)}" onclick="printOrder(this.dataset.inv)">🖨 Print</button><button class="big gray" data-inv="${esc(inv)}" onclick="$('rec').innerHTML='';openOrder(this.dataset.inv,1)">✏ Reopen to edit</button><button class="big gray" onclick="$('rec').innerHTML='';drawOrders()">← Done orders</button></div></div>`+
+ L.map(l=>{const p=P.find(x=>x.part==l.part);return `<div class="card" style="display:flex;gap:12px;align-items:center"><div style="font-size:32px">${l.done?'✅':'⬜'}</div><div style="flex:1"><div class="pn">${esc(l.part)} <span style="font-size:20px">×${l.qty??'?'}${l.got?` · ${l.got} scanned`:''}</span></div><div class="desc">${esc(p?p.desc:l.desc||'')}</div><div class="sm">${p?esc(hdr(p)):'Not in parts list'}</div></div></div>`}).join('');
+ $('orders').innerHTML='';window.scrollTo(0,0)}
+function openOrder(inv,force){const o=orders.find(x=>x.invoice==inv);if(!o)return;if(!force&&isDone(inv)){viewDone(inv);return}if(force&&snap[inv]&&snap[inv].length&&!(prog[inv]&&prog[inv].length))prog[inv]=JSON.parse(JSON.stringify(snap[inv]));if(curOrder&&curOrder!=inv)save();
+ setCur(inv);list=mergeProg(o,prog[inv]);{const U=JSON.parse(localStorage.unmProg||'{}');unmatched=[...(U[inv]||o.unmatched||[])]}save();draw();tab(2);window.scrollTo(0,0)}
+function markDone(inv,d){doneOrd=doneOrd.filter(x=>x!=inv);reopenedOrd=reopenedOrd.filter(x=>x!=inv);if(d){if(inv==curOrder)save();const L=prog[inv];if(L){snap[inv]=JSON.parse(JSON.stringify(L));localStorage.doneSnap=JSON.stringify(snap)}doneOrd.push(inv);doneAt[inv]=Date.now()}else{delete doneAt[inv];reopenedOrd.push(inv)}localStorage.doneAt=JSON.stringify(doneAt);localStorage.doneOrders=JSON.stringify(doneOrd);localStorage.reopenedOrders=JSON.stringify(reopenedOrd);drawOrders();drawCur()}
+function recL(inv){const o=orders.find(x=>x.invoice==inv);const ne=a=>a&&a.length?a:null;return (doneOrd.includes(inv)&&ne(snap[inv]))||ne(inv==curOrder?list:prog[inv])||o.items.map(i=>({part:i.part,desc:i.desc,qty:i.qty,done:false}))}
+function printOrder(inv){const o=orders.find(x=>x.invoice==inv);if(!o)return;const L=recL(inv)||o.items.map(i=>({part:i.part,desc:i.desc,qty:i.qty,done:false}));
+ const dd=doneAt[inv]?new Date(doneAt[inv]).toLocaleString():'';const picked=L.filter(l=>l.done).length;
+ const rows=L.map(l=>{const p=P.find(x=>x.part==l.part);return `<tr><td>${l.done?'✔':'✗'}</td><td><b>${esc(l.part)}</b></td><td>${esc(p?p.desc:l.desc||'')}</td><td>${p?esc(hdr(p)):'Not in parts list'}</td><td style="text-align:center">${l.qty??''}</td><td style="text-align:center">${l.got||''}</td></tr>`}).join('');
+ const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print');return}
+ w.document.write(`<html><head><title>Pick record ${esc(inv)}</title><style>body{font-family:sans-serif;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;font-size:13px;text-align:left}th{background:#eee}</style></head><body><h2>Bowfinger Archery · Pick record</h2><p><b>${esc(o.customer)}</b><br>Invoice #${esc(inv)}${o.date?' · '+esc(o.date):''}<br>${picked} of ${L.length} lines picked${dd?' · Marked done '+esc(dd):''}</p><table><tr><th>Picked</th><th>Part</th><th>Description</th><th>Location</th><th>Qty</th><th>Scanned</th></tr>${rows}</table><p style="margin-top:30px">Picked by: ____________________</p><script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);w.document.close()}
+function drawCur(){const o=orders.find(x=>x.invoice==curOrder);$('curord').innerHTML=curOrder?`<div class="card" style="background:#e6f4ea"><div class="pn">${esc(o?o.customer:'Order')}</div><div class="desc">Invoice #${esc(curOrder)}${o&&o.date?' · '+esc(o.date):''}${isDone(curOrder)?' · <b>DONE</b>':''}</div>
+ <div class="row">${isDone(curOrder)?'':`<button class="big" onclick="markDone(curOrder,true);tab(0)">✔ Mark done</button>`}<button class="big gray" onclick="printOrder(curOrder)">🖨 Print</button><button class="big gray" onclick="tab(0)">← Orders</button></div></div>`:''}
+function addFiles(fs){for(const f of fs)pages.push({f,url:URL.createObjectURL(f)});drawThumbs()}
+$('cam').onchange=e=>{addFiles(e.target.files);e.target.value=''};$('pdf').onchange=e=>{for(const f of e.target.files)pages.push({f,pdf:true});drawThumbs();e.target.value=''};
+$('lib').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+function drawThumbs(){$('thumbs').innerHTML=pages.map((p,i)=>`<div>${p.pdf?`<div style="height:120px;width:100px;background:#fff;border:1px solid #999;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;text-align:center;overflow:hidden">📄<br>${esc(p.f.name)}</div>`:`<img src="${p.url}">`}<button onclick="pages.splice(${i},1);drawThumbs()">×</button><div class="sm">Page ${i+1}</div></div>`).join('')}
+// load photo honoring EXIF rotation (<img> applies it), downscale to 2200px, grayscale + contrast by hand (Safari ignores ctx.filter)
+function loadImg(f){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('could not open photo'));i.src=URL.createObjectURL(f)})}
+async function prep(f){const img=await loadImg(f);const W0=img.naturalWidth,H0=img.naturalHeight,s=Math.min(1,2200/Math.max(W0,H0));
+ const c=document.createElement('canvas');c.width=Math.round(W0*s);c.height=Math.round(H0*s);const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+ const id=x.getImageData(0,0,c.width,c.height),d=id.data,gray=new Uint8Array(c.width*c.height);
+ for(let i=0,j=0;i<d.length;i+=4,j++){let v=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];v=Math.max(0,Math.min(255,(v-128)*1.4+128));gray[j]=v;d[i]=d[i+1]=d[i+2]=v}
+ x.putImageData(id,0,0);return{canvas:c,gray,W:c.width}}
+let digitW=null;async function getDigitW(){if(!digitW){digitW=await Tesseract.createWorker('eng');await digitW.setParameters({tessedit_char_whitelist:'0123456789'})}return digitW}
+async function ocrDigits(rgba,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').putImageData(new ImageData(rgba,w,h),0,0);
+ const r=await (await getDigitW()).recognize(c,{},{blocks:true});return r.data.blocks.flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words)))}
+// one page -> {items,unmatched}
+async function readPhoto(f,getW){const pg=await prep(f);const r=await (await getW()).recognize(pg.canvas,{},{blocks:true,text:true});
+ const lines=r.data.blocks?r.data.blocks.flatMap(b=>b.paragraphs.flatMap(p=>p.lines)):[];window.__lastText=(window.__lastText||'')+r.data.text;
+ let res=null;try{res=await Layout.readColumn(pg.gray,pg.W,lines,P,IDX,ocrDigits)}catch(e){console.error(e)}
+ return res||Picker.extract(P,IDX,r.data.text)}
+$('build').onclick=async()=>{if(!pages.length){$('status').textContent='Add at least one page first.';return}
+ $('build').disabled=true;window.__lastText='';let w=null;var cur=0;const getW=async()=>w||(w=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status=='recognizing text')$('status').textContent=`Reading page ${cur}/${pages.length}… ${Math.round(m.progress*100)}%`}}));
+ const items=new Map(),unm=[];const add=r=>{for(const it of r.items){const e=items.get(it.p.part);if(e){e.qty=(e.qty==null||it.qty==null)?null:e.qty+it.qty;e.chk=e.chk||!it.ok}else items.set(it.p.part,{part:it.p.part,desc:it.p.auto?it.p.desc:undefined,qty:it.qty,done:false,chk:!it.ok||it.qty==null})}unm.push(...r.unmatched)};
+ try{for(const p of pages){cur++;if(p.pdf)add(Picker.extract(P,IDX,await readPdf(p.f,getW)));else add(await readPhoto(p.f,getW))}
+  if(w)await w.terminate();if(digitW){await digitW.terminate();digitW=null}}
+ catch(e){$('status').textContent='Reading failed: '+e.message+' (needs internet the first time)';$('build').disabled=false;return}
+ setCur('');list=[...items.values()];unmatched=unm;save();
+ $('status').textContent=`Found ${list.length} parts on ${pages.length} page(s).`+(list.some(l=>l.chk)?' Yellow items need a quick check of the quantity.':'')+' Always compare with the invoice.';
+ pages=[];drawThumbs();$('build').disabled=false;draw()};
+async function readPdf(f,getW){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+ const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let t='';
+ for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);$('status').textContent=`Reading ${f.name} page ${i}/${doc.numPages}…`;
+  const tc=await pg.getTextContent();let lines=Picker.pdfLines(tc.items);
+  if(lines.replace(/\s/g,'').length<20){const vp=pg.getViewport({scale:2.5});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+   await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;lines=(await (await getW()).recognize(c)).data.text}
+  t+=lines+'\n'}return t}
+function hdr(p){if(Picker.isBench(p))return 'Shipping bench';if(noLoc(p))return 'Location TBD';if(/wall/i.test(p.unit))return 'Bay '+p.bay+' · '+p.unit;const bits=['Bay '+p.bay];if(p.unit)bits.push(/cab/i.test(p.unit)?p.unit:'Unit '+p.unit);if(p.shelf)bits.push(/drawer|bin/i.test(p.shelf)?p.shelf:'Shelf '+p.shelf);return bits.join(' · ')}
+function rst(part){const l=list.find(x=>x.part==part);if(!l)return;l.got=0;l.done=false;save();draw()}
+let finSkip='';
+function finDone(){$('fin').style.display='none';if(curOrder)markDone(curOrder,true);showDone=false;tab(0);window.scrollTo(0,0)}
+function finLater(){$('fin').style.display='none'}
+let finPrev={};
+function finCheck(){const k=curOrder||'_',all=!!(list.length&&list.every(l=>l.done)),was=finPrev[k];finPrev[k]=all;
+ if(!all||was!==false)return;const o=orders.find(x=>x.invoice==curOrder);$('finsub').textContent=o?o.customer+' · Invoice #'+curOrder:'All items picked';$('fin').style.display='flex'}
+function draw(){list.forEach(l=>{if(/^365/i.test(l.part)&&!P.find(p=>p.part==l.part))Picker.ensure(P,IDX,l.part,l.desc)});const items=Picker.sortWalk(list.map(l=>({...l,p:P.find(p=>p.part==l.part)})).filter(x=>x.p));
+ $('pick').innerHTML=items.length?`<h2>Pick list (${items.filter(i=>i.done).length}/${items.length} picked)</h2>`+items.map((i,n)=>(n==0||hdr(i.p)!=hdr(items[n-1].p)?`<h3 class="lh">📍 ${esc(hdr(i.p))}</h3>`:'')+`<div class="card pick ${i.done?'done':''}" data-part="${esc(i.part)}"><div class="chk" onclick="tog('${esc(i.part)}')">${i.done?'✅':'⬜'}</div><div class="qty" style="${i.chk?'background:#fc6':''}" onclick="setq('${esc(i.part)}')">×${i.qty??'?'}${i.chk?'<div style="font-size:11px;color:#900;line-height:1.1">check qty</div>':''}</div><div class="grow" onclick="tog('${esc(i.part)}')"><div class="pn">${esc(i.part)}${bayBadge(i.p)}${i.got?` <span style="font-size:20px;color:#070">(${i.got}/${i.qty??'?'} scanned)</span> <button class="edit" style="font-size:18px;padding:4px 10px;background:#b30;color:#fff" onclick="event.stopPropagation();rst('${esc(i.part)}')">↺ Reset</button>`:''}</div><div class="desc">${esc(i.p.desc)}</div>${loc(i.p)}</div><div><button class="edit" onclick="chq('${esc(i.part)}',1)">＋</button><br><button class="edit" onclick="chq('${esc(i.part)}',-1)">－</button></div><button class="edit trash" onclick="event.stopPropagation();rm('${esc(i.part)}')">🗑</button></div>`).join(''):'';
+ const man=list.filter(l=>!P.find(p=>p.part==l.part));if(man.length){if(!items.length)$('pick').innerHTML=`<h2>Pick list</h2>`;$('pick').innerHTML+=`<h3 class="lh">📍 Not in parts list</h3>`+man.map(i=>{const a=esc(JSON.stringify(i.part)).replace(/'/g,'&#39;');return `<div class="card pick ${i.done?'done':''}" data-part="${esc(i.part)}"><div class="chk" onclick='tog(${a})'>${i.done?'✅':'⬜'}</div><div class="qty" onclick='setq(${a})'>×${i.qty??'?'}</div><div class="grow" onclick='tog(${a})'><div class="pn">${esc(i.part)}</div><div class="desc">${esc(i.desc||'')}</div><div class="sm">Not in parts list — tap to check off</div></div><div><button class="edit" onclick='chq(${a},1)'>＋</button><br><button class="edit" onclick='chq(${a},-1)'>－</button></div><button class="edit trash" onclick='event.stopPropagation();rm(${a})'>🗑</button></div>`}).join('')}
+ $('unm').innerHTML=unmatched.length?`<div class="card"><b>Couldn't match these lines — type the part # above if needed:</b>${unmatched.map((u,i)=>`<div class="row" style="margin:6px 0"><div class="grow" style="flex:1">${esc(u)}</div>${unmParse(u)?`<button class="edit" style="background:#070;color:#fff" onclick="addUnm(${i})">+ Add to pick list</button>`:''}<button class="edit" onclick="unmatched.splice(${i},1);save();draw()">✕</button></div>`).join('')}</div>`:'';finCheck()}
+function tog(pt){const l=list.find(x=>x.part==pt);l.done=!l.done;save();draw()}
+function chq(pt,d){const l=list.find(x=>x.part==pt);l.qty=Math.max(1,(l.qty||0)+d);l.chk=false;save();draw()}
+function setq(pt){const l=list.find(x=>x.part==pt);const v=prompt('Quantity for '+pt,l.qty??'');if(v!==null&&+v>0){l.qty=+v;l.chk=false;save();draw()}}
+function rm(pt){if(confirm('Remove '+pt+'?')){list=list.filter(x=>x.part!=pt);save();draw()}}
+function clearAll(){if(confirm('Clear photos and pick list?')){setCur('');pages=[];list=[];unmatched=[];save();drawThumbs();draw();$('status').textContent=''}}
+function addLine(part,n,desc){const p=P.find(x=>x.part.toUpperCase()==part.toUpperCase());const pt=p?p.part:part;const ex=list.find(l=>l.part==pt);
+ if(ex){ex.qty=(ex.qty||0)+n;ex.done=false}else list.push(p?{part:pt,qty:n,done:false}:{part:pt,qty:n,done:false,manual:true,desc:desc||''});return p}
+function addManual(){const q=$('addq').value.trim().toUpperCase();const n=+$('addn').value||1;if(!q){$('addmsg').textContent='Type a part #.';return}
+ const p=addLine(q,n);$('addmsg').textContent=p?'Added '+n+' × '+p.part+' — '+p.desc:'Added '+n+' × '+q+' (not in parts list)';$('addq').value='';save();draw()}
+function unmParse(u){const t=u.trim();if(/^(shipping|discount|payment|balance|subtotal|sub-total|tax|sales tax|total|deposit|amount)/i.test(t))return null;
+ let m=t.match(/^\s*\d+\.\s+(.+?)\s{2,}(.+?)\s{2,}(\d+)\s{2,}\$/);if(m){let d=m[2].replace(/^bay\s*\d+\s{2,}|^media room\s{2,}/i,'');return {part:m[1].trim().toUpperCase(),desc:m[2].trim(),qty:+m[3]}}
+ m=t.match(/^(\S+)\s+—\s+(.*?)\s*×(\d+)$/);if(m)return {part:m[1].toUpperCase(),desc:m[2],qty:+m[3]};
+ m=t.match(/^(?:\d+\.\s+)?(\S+)\s+(.*)$/);if(m&&/\d/.test(m[1])&&!/\$/.test(m[1]))return {part:m[1].toUpperCase(),desc:m[2].replace(/\s+\$.*$/,''),qty:1};return null}
+function addUnm(i){const r=unmParse(unmatched[i]);if(!r)return;addLine(r.part,r.qty,r.desc);unmatched.splice(i,1);save();draw()}
+
+// ---------- barcode scanning ----------
+const FMT=['upc_a','upc_e','ean_13','ean_8','code_128'];let scanStream=null,scanTimer=null,lastScan={c:'',t:0};
+function flash(ok,msg,sub){const f=$('flash');f.style.background=ok?'rgba(0,150,60,.93)':'rgba(200,20,20,.95)';f.innerHTML=msg+(sub?`<div style="font-size:24px;font-weight:400;margin-top:12px">${sub}</div>`:'');f.style.display='flex';
+ try{navigator.vibrate&&navigator.vibrate(ok?80:[200,100,200])}catch(e){}clearTimeout(f._t);f._t=setTimeout(()=>f.style.display='none',ok?1100:2600)}
+function dismissToast(){const t=$('toast');clearTimeout(t._t);t._t=null;t.style.display='none'}function toast(ok,msg){const t=$('toast');t.style.background=ok?'rgba(0,140,60,.95)':'rgba(190,20,20,.95)';t.innerHTML=msg;t.style.display='block';try{navigator.vibrate&&navigator.vibrate(ok?80:[200,100,200])}catch(e){}clearTimeout(t._t);t._t=null;if(ok)t._t=setTimeout(()=>t.style.display='none',120)}
+function hitLine(part){const el=[...document.querySelectorAll('.pick[data-part]')].find(x=>x.dataset.part==part);if(!el)return;el.scrollIntoView({block:'center',behavior:'auto'});el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}
+let scanY=null;
+// case barcodes (bench sheet): one scan = N of a part
+const CASES={'6002R-BLACK-12':{part:'6002R-BLACK',n:12}};
+function caseOf(code){const k=Picker.key(code);for(const c in CASES)if(Picker.key(c)===k){const p=P.find(x=>x.part==CASES[c].part);return p?{code:c,p,n:CASES[c].n}:null}return null}
+function onScan(code,hw){code=String(code).trim();const now=Date.now();if(!hw&&code==lastScan.c&&now-lastScan.t<1500)return;lastScan={c:code,t:now};
+ const cs=caseOf(code),mult=cs?cs.n:1;const cl=cs?' (case of '+cs.n+')':'';
+ const p=(cs&&cs.p)||Picker.byUpc(P,code)||(()=>{const r=Picker.search(P,code);return r.length&&Picker.key(r[0].part)==Picker.key(code)?r[0]:null})();
+ const pickMode=$('s2').classList.contains('on')&&list.length;
+ if(pickMode){const scanning=$('scanbox').style.display!='none';if(scanning)closeScan();
+  if(!p){toast(false,'UPC not found: '+esc(code));return}
+  const l=list.find(x=>x.part==p.part);if(!l){toast(false,'⚠ Not on this order: '+esc(p.part)+cl+' — '+esc(p.desc));return}
+  l.got=(l.got||0)+mult;const need=l.qty||1;if(l.got>=need)l.done=true;save();draw();
+  hitLine(l.part);
+  if(l.got>need)toast(false,`Too many ${esc(p.part)}${cl}: ${l.got} scanned, need ${need}`);else toast(true,'✔ '+esc(p.part)+cl+` — ${l.got} of ${need}`+(l.done?' — done':''));return}
+ if(!p){flash(false,'Unknown barcode',esc(code));return}
+ tab(1);$('q').value=p.part;$('res').innerHTML=card(p);closeScan();flash(true,'✔ '+esc(p.part)+cl,esc(hdr(p))+(p.spot?' · spot '+esc(p.spot):''))}
+const H5Q='https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',ZXW='https://cdn.jsdelivr.net/npm/zxing-wasm@2.2.4/dist/iife/reader/index.js';let h5=null,torchOn=false,wasmTimer=null;
+const ZOPT={formats:['UPC-A','UPC-E','EAN-13','EAN-8','Code128'],tryHarder:true,tryRotate:true,tryInvert:false,maxNumberOfSymbols:1};
+function loadSrc(src,glob){return new Promise((res,rej)=>{if(window[glob])return res();const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>rej(new Error('scanner library failed to load (need internet)'));document.head.appendChild(sc)})}
+// zxing-cpp (WebAssembly): much better than JS zxing on blurry/tilted phone images. input: Blob or ImageData
+async function zx(input){try{await loadSrc(ZXW,'ZXingWASM');const r=await ZXingWASM.readBarcodes(input,ZOPT);const g=r.find(x=>x.isValid&&x.text);return g?g.text:null}catch(e){console.warn(e);return null}}
+function loadScript(src){return new Promise((res,rej)=>{if(window.Html5Qrcode)return res();const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>rej(new Error('scanner library failed to load (need internet)'));document.head.appendChild(sc)})}
+function h5formats(){const F=Html5QrcodeSupportedFormats;return[F.UPC_A,F.UPC_E,F.EAN_13,F.EAN_8,F.CODE_128]}
+async function openScan(){scanY=window.scrollY;$('scanbox').style.display='flex';$('scanmsg').textContent='Starting camera…';
+ try{await loadScript(H5Q)}catch(e){$('scanmsg').textContent=e.message;return}
+ if(h5)return;h5=new Html5Qrcode('reader',{formatsToSupport:h5formats(),experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+ const cfg={fps:12,qrbox:(w,h)=>({width:Math.max(150,Math.floor(Math.min(w*0.9,420))),height:Math.max(80,Math.floor(Math.min(h*0.45,180)))}),aspectRatio:1.7777778,disableFlip:false,
+  videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}};
+ const ok=t=>{if(!h5)return;onScan(t);closeScan()};
+ try{await h5.start({facingMode:'environment'},cfg,ok,()=>{})}
+ catch(e){try{delete cfg.videoConstraints;await h5.start({facingMode:'environment'},cfg,ok,()=>{})}catch(e2){$('scanmsg').textContent='Camera not available ('+(e2.message||e2)+'). Use 📸 Take photo of barcode, a Bluetooth scanner, or type the number.';h5=null;return}}
+ $('scanmsg').textContent='Point at the barcode — line it up inside the box';
+ try{const cap=h5.getRunningTrackCapabilities();$('torch').style.display=cap&&cap.torch?'':'none'}catch(e){}
+ // also feed frames to the WebAssembly decoder (center region, ~3x/sec)
+ const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+ const tick=async()=>{if(!h5)return;const v=document.querySelector('#reader video');if(v&&v.videoWidth){const W=v.videoWidth,H=v.videoHeight,cw=Math.round(W*0.9),ch=Math.round(H*0.6);
+   cv.width=cw;cv.height=ch;const ang=[0,13,-13][(tick.n=(tick.n||0)+1)%3]*Math.PI/180;cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#fff';cx.fillRect(0,0,cw,ch);cx.translate(cw/2,ch/2);cx.rotate(ang);cx.drawImage(v,(W-cw)/2,(H-ch)/2,cw,ch,-cw/2,-ch/2,cw,ch);cx.setTransform(1,0,0,1,0,0);const t=await zx(cx.getImageData(0,0,cw,ch));if(t&&h5){ok(t)}}
+  if(h5)wasmTimer=setTimeout(tick,200)};tick();}
+async function toggleTorch(){torchOn=!torchOn;try{await h5.applyVideoConstraints({advanced:[{torch:torchOn}]})}catch(e){}}
+async function closeScan(){clearTimeout(wasmTimer);const was=$('scanbox').style.display!='none';$('scanbox').style.display='none';if(was&&scanY!=null){window.scrollTo(0,scanY);scanY=null}if(h5){const x=h5;h5=null;try{await x.stop()}catch(e){}try{x.clear()}catch(e){}}torchOn=false}
+// still photo: much more reliable on iPhone. Try full image, then crops/rotations, then downscaled.
+async function decodeStill(file){const z=await zx(file);if(z)return z;
+ const img0=await loadImg(file).catch(()=>null);if(img0){const c=document.createElement('canvas'),k=Math.min(1,1800/Math.max(img0.naturalWidth,img0.naturalHeight));c.width=img0.naturalWidth*k;c.height=img0.naturalHeight*k;const x=c.getContext('2d');x.drawImage(img0,0,0,c.width,c.height);const z2=await zx(x.getImageData(0,0,c.width,c.height));if(z2)return z2
+  for(const deg of [12,-12,24,-24]){const r=deg*Math.PI/180,W=c.width,H=c.height,c2=document.createElement('canvas');c2.width=W;c2.height=H;const y=c2.getContext('2d');y.fillStyle='#fff';y.fillRect(0,0,W,H);y.translate(W/2,H/2);y.rotate(r);y.drawImage(c,-W/2,-H/2);
+   const z3=await zx(y.getImageData(0,0,W,H));if(z3)return z3}}
+ await loadScript(H5Q);const r=new Html5Qrcode('stillreader',{formatsToSupport:h5formats(),experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+ const tryFile=async f=>{try{return (await r.scanFile(f,false))}catch(e){return null}};
+ let t=await tryFile(file);if(t)return t;
+ const img=await loadImg(file);const W=img.naturalWidth,H=img.naturalHeight;
+ const variants=[{s:1600/Math.max(W,H),rot:0},{s:1000/Math.max(W,H),rot:0},{s:1600/Math.max(W,H),rot:90},{s:1600/Math.max(W,H),rot:0,crop:1}];
+ for(const v of variants){const c=document.createElement('canvas'),k=Math.min(1,v.s),w=Math.round(W*k),h=Math.round(H*k);const x=c.getContext('2d');
+  if(v.rot){c.width=h;c.height=w;x.translate(h/2,w/2);x.rotate(Math.PI/2);x.drawImage(img,-w/2,-h/2,w,h)}
+  else if(v.crop){c.width=Math.round(w*0.7);c.height=Math.round(h*0.5);x.drawImage(img,-w*0.15,-h*0.25,w,h)}else{c.width=w;c.height=h;x.drawImage(img,0,0,w,h)}
+  const b=await new Promise(res=>c.toBlob(res,'image/jpeg',0.92));t=await tryFile(new File([b],'v.jpg',{type:'image/jpeg'}));if(t)return t}
+ return null}
+$('bcphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('scanmsg').textContent='Reading barcode photo…';
+ const t=await decodeStill(f);if(t){$('scanmsg').textContent='Read: '+t;onScan(t);closeScan()}
+ else{$('scanmsg').textContent='Could not read that photo. Get closer so the barcode fills the frame, keep it flat and in focus, and try again.';flash(false,'No barcode found','Try again closer, in good light')}};
+// hardware / Bluetooth scanner (keyboard wedge): fast digits + Enter
+let kb='',kbT=0,kbT0=0,kbIdle=0;
+function okUpc(c){if(c.length!=12)return false;const d=[...c].map(Number),x=d.pop();let sm=0;d.reverse().forEach((v,i)=>sm+=v*(i%2?1:3));return (10-sm%10)%10==x}
+let kbLast=0;function kbFire(){clearTimeout(kbIdle);kbLast=performance.now();const code=kb;kb='';if(code.length>=8||caseOf(code)){const f=performance.now();const typ=Math.round(kbT-kbT0),wait=Math.round(f-kbT);onScan(code,1);const d=Math.round(performance.now()-f);}}
+document.addEventListener('keydown',e=>{const now=performance.now();const t=e.target;const inField=t&&t.tagName=='INPUT';
+ if((e.key==='Enter'||e.key==='Tab')&&!kb&&now-kbLast<400){e.preventDefault();return}
+ if(e.key==='Enter'||e.key==='Tab'){if((/^\d+$/.test(kb)&&kb.length>=8)||caseOf(kb)){e.preventDefault();if(inField&&t.id!='addn'){t.value=t.value.replace(kb,'').trim();if(t.id=='q')$('q').oninput()}kbFire();return}
+  const val=inField?t.value.trim():'';if(e.key==='Enter'&&inField&&(/^\d{8,14}$/.test(val)||caseOf(val))){e.preventDefault();t.value='';onScan(val,1)}kb='';return}
+ if(/^[0-9A-Za-z-]$/.test(e.key)){if(now-kbT>150){kb='';kbT0=now}kb+=e.key;kbT=now;clearTimeout(kbIdle);
+  // don't wait for Enter: fire as soon as the digits stop for 40ms
+  if(/^\d+$/.test(kb)&&okUpc(kb))kbIdle=setTimeout(()=>{if(inField&&t.id!='addn'){t.value=t.value.replace(kb,'').trim()}kbFire()},40)}
+ else if(e.key.length==1){kb='';clearTimeout(kbIdle)}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b)setTimeout(()=>b.blur(),0)},true);
+draw();loadOrders();
+</script></body></html>
