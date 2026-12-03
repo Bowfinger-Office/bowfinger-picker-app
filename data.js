@@ -54,6 +54,24 @@ window.PARTS=[
 "upc": "850076987367"
 },
 {
+"part": "7045",
+"desc": "H1 sight pointer",
+"bay": "",
+"unit": "",
+"shelf": "",
+"spot": "",
+"upc": ""
+},
+{
+"part": "7046",
+"desc": "H1 sight stop",
+"bay": "",
+"unit": "",
+"shelf": "",
+"spot": "",
+"upc": ""
+},
+{
 "part": "4161",
 "desc": "Left-hand Medusa Max Pro Arrow Rest",
 "bay": "1",

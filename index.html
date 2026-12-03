@@ -101,7 +101,7 @@ async function fetchOrders(){const t='?t='+Date.now(),S=[[GH_API,{Accept:'applic
  for(const [u,h,tag] of S){try{return [await getJ(u,h),tag]}catch(e){err=e}}throw err}
 async function loadOrders(quiet){if(!quiet)$('ostatus').textContent='Loading orders…';let j,src='';
  try{[j,src]=await fetchOrders()}catch(e2){if(!quiet||!orders.length)$('ostatus').textContent='Could not load orders ('+e2.message+')';return}
- $('ostatus').textContent='v2.3.4 (Dec 2) · Updated '+new Date().toLocaleTimeString()+src;const s=JSON.stringify(j.orders);if(quiet&&s==lastOJ)return;lastOJ=s;orders=j.orders;
+ $('ostatus').textContent='v2.3.5 (Dec 3) · Updated '+new Date().toLocaleTimeString()+src;const s=JSON.stringify(j.orders);if(quiet&&s==lastOJ)return;lastOJ=s;orders=j.orders;
  if(!quiet||!$('rec')||!$('rec').innerHTML)drawOrders();drawCur()}
 setInterval(()=>{if(!document.hidden)loadOrders(1)},180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadOrders(1)});
 function oProg(o){const l=prog[o.invoice];return l?`${l.filter(x=>x.done).length}/${l.length} picked`:'not started'}
