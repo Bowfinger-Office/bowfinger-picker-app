@@ -54,8 +54,17 @@ window.PARTS=[
 "upc": "850076987367"
 },
 {
+"part": "7044",
+"desc": "H1 replacement pointer",
+"bay": "",
+"unit": "",
+"shelf": "",
+"spot": "",
+"upc": ""
+},
+{
 "part": "7045",
-"desc": "H1 sight pointer",
+"desc": "H1 second add-on pointer",
 "bay": "",
 "unit": "",
 "shelf": "",
@@ -64,7 +73,7 @@ window.PARTS=[
 },
 {
 "part": "7046",
-"desc": "H1 sight stop",
+"desc": "H1 slide stop",
 "bay": "",
 "unit": "",
 "shelf": "",
